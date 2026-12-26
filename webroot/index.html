@@ -45,7 +45,7 @@
 </head>
 <body>
   <h1>K90 Ultra 风扇档位</h1>
-  <div class="sub">四档分别对应静谧 / 平衡 / 高速强冷 / 狂暴，范围 6000 – 20000 RPM · <span id="ver">v1.7</span></div>
+  <div class="sub">四档分别对应静谧 / 平衡 / 高速强冷 / 狂暴，范围 6000 – 20000 RPM · <span id="ver">v1.8</span></div>
 
   <div class="card">
     <div class="stat"><span>当前转速</span><b id="real">–</b></div>
@@ -245,7 +245,8 @@ function refresh(force){
   $('#mod').textContent = loaded ? '已加载' : '未加载';
   $('#level').textContent = lvl ? '档位 ' + lvl : '–';
   const n = parseInt(rpm, 10);
-  $('#real').textContent = Number.isNaN(n) ? '–' : ((n > 40000 || n === 0) ? '0 RPM' : n + ' RPM');
+  // 驱动 probe/上电时把 real_speed 置 2 表示“转速检测未就绪”，不是真实 RPM
+  $('#real').textContent = Number.isNaN(n) ? '–' : (n === 2 ? '–' : ((n > 40000 || n === 0) ? '0 RPM' : n + ' RPM'));
   const t = parseInt(temp, 10);
   $('#temp').textContent = Number.isNaN(t) ? '–' : (t / 1000).toFixed(1) + ' °C';
 

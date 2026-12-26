@@ -4,11 +4,15 @@ REDMI K90 至尊版（`warsaw` / `M332BF`）的内核模块 + WebUI，用来改�
 
 > 这个模块原本**没有公开仓库**（`module.prop` 的 `author=local`，GitHub 上也搜不到源码），所以这里不是 fork，而是从 v1.5 的成品 `.ko` 反汇编重建了源码、补上 v1.6 的修复后建的自有仓库。
 
-## 当前状态（v1.7，versionCode 8）
+## 当前状态（v1.8，versionCode 9）
 
 - 适用：REDMI K90 至尊版（warsaw / M332BF），HyperOS 4 / Android 17，内核 `6.6.118-android15-8-g0908354dac1b-ab16143355-4k`
 - 对照的厂商风扇驱动：`/vendor_dlkm/lib/modules/mca_pwm_fan.ko`，build-id `1bb74a101bbc8392c15d6ddc746fa2635c820b16`
 - 模块参数（`/sys/module/k90_fan_gears/parameters/`）：`gear1_rpm`..`gear4_rpm`（rw 0600）、`table`（ro）、`target_rpm`（ro）
+
+### v1.8 改动
+
+5. **修复“当前转速”显示 2 RPM**：驱动 `mca_pwm_fan` 在 probe 和上电时把 `real_speed` 置为 `2`，表示“转速检测未就绪”（`pwm_fan_power_on` 里 `mov w8,#2`，`speed_dynamic_adjust_work_func` 也把 2 当未就绪处理），不是真实转速。WebUI 现在把 `2` 显示为 `–`；0 或 >40000 仍显示 `0 RPM`。
 
 ### v1.7 改动
 
@@ -77,6 +81,7 @@ KERNEL_SRC=/path/to/android15-6.6 ./build.sh
   $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android34-clang \
       -O2 -s -o bin/fan_curve_set src/fan_curve_set.c -L. -lsqlite
   ```
+- 转速实测（2026-12-26）：档位 1/2/3/4 的 `real_speed` 分别约 11533 / 14182 / 16683 / 20013（对应目标 12000 / 14000 / 17000 / 19800，误差 ±4% 内），停转后为 0；状态切换瞬间会出现占位值 2。
 - 实测（2026-12-26）：写 4 档曲线 35/39/41/43 后重启 PowerKeeper，日志显示
   `scene=other, mode=-1, config=1#35:33,2#39:37,3#41:39,4#43:41`；把曲线临时改成 29/30/31/32、板温约 30.2°C 时，
   `FanStateHandler` 打出 `up level: 0->2 ... setting 0->2`，`target_level=2`，`real_speed≈14182`、`target_rpm=14000`（对应档位表 gear2=14000），确认生效。
