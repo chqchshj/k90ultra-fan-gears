@@ -26,6 +26,11 @@ set -- $(cat "$CONF")
 [ -n "$2" ] && echo "$2" > "$PARAM/gear2_rpm"
 [ -n "$3" ] && echo "$3" > "$PARAM/gear3_rpm"
 [ -n "$4" ] && echo "$4" > "$PARAM/gear4_rpm"
+# 板温补写：本机 mi_thermald 不写 board_sensor_temp，PowerKeeper 的智能调频曲线读它，
+# 由 quiet_therm 主板热敏补上（5 秒一次）
+if [ -f "$MODDIR/board_temp_feed.sh" ]; then
+    setsid sh "$MODDIR/board_temp_feed.sh" >/dev/null 2>&1 &
+fi
 
 # 状态栏监控需要持续刷新，MIUI 默认会在内核层冻结它：省电策略设为“无限制”
 content update --uri content://com.miui.powerkeeper.configure/userTable \

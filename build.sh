@@ -15,7 +15,7 @@ pkg_zip() {
   mkdir -p dist
   out="dist/k90ultra_fan_gears-${ver}.zip"
   rm -f "$out"
-  zip -r -q "$out" module.prop service.sh uninstall.sh k90_fan_gears.ko webroot META-INF
+  zip -r -q "$out" module.prop service.sh uninstall.sh k90_fan_gears.ko board_temp_feed.sh bin webroot META-INF
   echo "packaged: $out"
 }
 

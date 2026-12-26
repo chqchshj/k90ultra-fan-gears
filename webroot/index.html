@@ -45,7 +45,7 @@
 </head>
 <body>
   <h1>K90 Ultra 风扇档位</h1>
-  <div class="sub">四档分别对应静谧 / 平衡 / 高速强冷 / 狂暴，范围 6000 – 20000 RPM · <span id="ver">v1.6</span></div>
+  <div class="sub">四档分别对应静谧 / 平衡 / 高速强冷 / 狂暴，范围 6000 – 20000 RPM · <span id="ver">v1.7</span></div>
 
   <div class="card">
     <div class="stat"><span>当前转速</span><b id="real">–</b></div>
@@ -316,32 +316,37 @@ function applyCurve(){
     + '"other":{"1":"1","-1":"' + curve + '","0":"2"}},'
     + '"gameThermal":{"add":"","del":""}}';
 
+  // PowerKeeper 的 FanStateHandler 读的是自己的 SimpleSettings（misc.fan_state_group），
+  // 不是 settings global。content call 的 binding 不能带 ':'，所以用模块自带的小工具写库。
+  const mod = '/data/adb/modules/k90ultra_fan_gears';
   const cmd = "settings put global k90_fan_curve '" + json + "'; "
-    + 'kill $(pidof com.miui.powerkeeper); echo ok';
+    + mod + "/bin/fan_curve_set '" + json + "' 2>&1 && { kill $(pidof com.miui.powerkeeper); echo ok; }";
   const r = sh(cmd);
   if (r.ok && r.out.trim().indexOf('ok') >= 0) {
     curveDirty = false;
     toast('曲线已应用：' + t.join(' / ') + ' °C，PowerKeeper 正在重载');
-    setTimeout(function(){ refresh(false); }, 3000);
+    setTimeout(function(){ refresh(false); }, 5000);
   } else {
     fail('曲线应用失败：' + (r.out || r.err || '未知错误'));
   }
 }
 
 function resetCurve(){
+  const STOCK_JSON = '{"funcSwitch":"true","senerioConfig":{"target":{"1":"1","-1":"1#35:33,2#39:37,3#43:41","0":"3#0:0,4#45:43"},"other":{"1":"1","-1":"1#35:33,2#39:37","0":"2"}},"gameThermal":{"add":"","del":""}}';
+  const mod = '/data/adb/modules/k90ultra_fan_gears';
   const cmd = 'settings delete global k90_fan_curve; '
-    + 'kill $(pidof com.miui.powerkeeper); echo ok';
+    + mod + "/bin/fan_curve_set '" + STOCK_JSON + "' 2>&1 && { kill $(pidof com.miui.powerkeeper); echo ok; }";
   const r = sh(cmd);
-  if (r.ok) {
+  if (r.ok && r.out.trim().indexOf('ok') >= 0) {
     curveDirty = false;
     curveRanges.forEach((r2, i) => {
       r2.value = CURVE_STOCK[i];
       r2.closest('.row').querySelector('.val').textContent = CURVE_STOCK[i] + '°C';
     });
     toast('已恢复原厂温度曲线（35 / 39 / 43，最高 3 档）');
-    setTimeout(function(){ refresh(true); }, 3000);
+    setTimeout(function(){ refresh(true); }, 5000);
   } else {
-    fail('恢复失败：' + (r.err || '未知错误'));
+    fail('恢复失败：' + (r.out || r.err || '未知错误'));
   }
 }
 

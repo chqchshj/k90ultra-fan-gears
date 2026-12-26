@@ -4,11 +4,16 @@ REDMI K90 至尊版（`warsaw` / `M332BF`）的内核模块 + WebUI，用来改�
 
 > 这个模块原本**没有公开仓库**（`module.prop` 的 `author=local`，GitHub 上也搜不到源码），所以这里不是 fork，而是从 v1.5 的成品 `.ko` 反汇编重建了源码、补上 v1.6 的修复后建的自有仓库。
 
-## 当前状态（v1.6，versionCode 7）
+## 当前状态（v1.7，versionCode 8）
 
 - 适用：REDMI K90 至尊版（warsaw / M332BF），HyperOS 4 / Android 17，内核 `6.6.118-android15-8-g0908354dac1b-ab16143355-4k`
 - 对照的厂商风扇驱动：`/vendor_dlkm/lib/modules/mca_pwm_fan.ko`，build-id `1bb74a101bbc8392c15d6ddc746fa2635c820b16`
 - 模块参数（`/sys/module/k90_fan_gears/parameters/`）：`gear1_rpm`..`gear4_rpm`（rw 0600）、`table`（ro）、`target_rpm`（ro）
+
+### v1.7 改动
+
+3. **修复“应用曲线”不生效**：WebUI 的“应用曲线”原先只写 `settings put global k90_fan_curve` 并重启 PowerKeeper；反编译 PowerKeeper 后确认 `FanStateHandler` 读的是它自己 SimpleSettings 里的 `fan_state_group`（`/data/data/com.miui.powerkeeper/databases/user_configure.db` 的 `misc` 表），并不读那个 global 设置。现在改为用模块自带的 `bin/fan_curve_set` 直接写库，再重启 PowerKeeper。
+4. **补写板温**：`mi_thermald` 在这台机器上不写 `/sys/class/thermal/thermal_message/board_sensor_temp`，PowerKeeper 的智能调频曲线读它，板温一直是 0。新增 `board_temp_feed.sh`（`service.sh` 开机拉起），每 5 秒把主板热敏 `quiet_therm` 的温度写入该节点。
 
 ### v1.6 改动
 
@@ -23,7 +28,10 @@ service.sh             开机加载 ko、按 /data/adb/k90ultra_fan.conf 应用�
 uninstall.sh           卸载时 rmmod
 webroot/index.html     模块 WebUI（SukiSU / KernelSU 模块页「打开」）
 k90_fan_gears.ko       预编译内核模块（与 src/ 对应，已修正 build-id）
+board_temp_feed.sh     板温补写脚本（quiet_therm -> board_sensor_temp，5 秒一次）
+bin/fan_curve_set      写 PowerKeeper 曲线配置的小工具（预编译 ARM64，链接系统 libsqlite.so）
 src/k90_fan_gears.c    内核模块源码（从 v1.5 .ko 反汇编重建）
+src/fan_curve_set.c    写 user_configure.db 的 misc.fan_state_group 的小工具源码
 src/Makefile           obj-m += k90_fan_gears.o
 build.sh               编译 + 打包刷入 zip
 META-INF/...           Magisk/KernelSU 模块安装脚本
@@ -55,6 +63,23 @@ KERNEL_SRC=/path/to/android15-6.6 ./build.sh
   ```
 - `struct fan_ctx` 的偏移量（0x20 / 0x70 / 0x78 / 0x90 / 0xac / 0xb4 / 0x104 / 0x130）来自对当前 `mca_pwm_fan.ko` 的反汇编，编译时用 `static_assert(offsetof(...))` 校验；换驱动版本时先核对偏移。
 - `src/k90_fan_gears.c` 是按 v1.5 二进制逐函数重建的，逻辑与行为对齐；本轮修复直接改的是预编译 `.ko` 的立即数（build-id），仓库里的 `k90_fan_gears.ko` 即修正后的成品。
+
+## 曲线（智能调频）实现说明
+
+- PowerKeeper 的 `FanStateHandler` 在 `updateConfig` 时从 SimpleSettings 读 `fan_state_group`，格式：
+  `{"funcSwitch":"true","senerioConfig":{"target":{"1":"1","-1":"1#35:33,...","0":"..."},"other":{...}},"gameThermal":{...}}`；
+  `-1` 分支是智能调频曲线，每项 `档位#升档温度:降档温度`（单位 °C）。
+- `fan_curve_set` 写库时带 5 秒 busy timeout；写完后重启 PowerKeeper 才会重新加载。WebUI 的“应用曲线/恢复原厂”都走这个工具。
+- `content call` 的 `--extra value:s:<json>` 因为 CLI 按 `:` 切分无法传 JSON，所以没用它。
+- 重新编译 `fan_curve_set`（需要 NDK 和设备上的 `/system/lib64/libsqlite.so`）：
+  ```
+  adb pull /system/lib64/libsqlite.so .
+  $NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/aarch64-linux-android34-clang \
+      -O2 -s -o bin/fan_curve_set src/fan_curve_set.c -L. -lsqlite
+  ```
+- 实测（2026-12-26）：写 4 档曲线 35/39/41/43 后重启 PowerKeeper，日志显示
+  `scene=other, mode=-1, config=1#35:33,2#39:37,3#41:39,4#43:41`；把曲线临时改成 29/30/31/32、板温约 30.2°C 时，
+  `FanStateHandler` 打出 `up level: 0->2 ... setting 0->2`，`target_level=2`，`real_speed≈14182`、`target_rpm=14000`（对应档位表 gear2=14000），确认生效。
 
 ## 许可
 
