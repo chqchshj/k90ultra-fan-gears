@@ -1,0 +1,6 @@
+id=k90ultra_fan_gears
+name=K90 Ultra 风扇档位
+version=v1.6
+versionCode=7
+author=local
+description=四档目标转速（6000-20000 RPM）+ 智能调频温度曲线。点击下方「打开」进入设置界面。

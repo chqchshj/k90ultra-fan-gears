@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>K90 Ultra 风扇档位</title>
+<style>
+  :root{
+    --bg:#121316; --card:#1c1e22; --line:#2b2f36; --fg:#e8eaed; --dim:#9aa0a6; --accent:#4f9cf9;
+    --warm:#f0a04b;
+  }
+  @media (prefers-color-scheme: light){
+    :root{ --bg:#f4f5f7; --card:#fff; --line:#e2e5ea; --fg:#1b1d21; --dim:#6b7280; --accent:#1a73e8;
+           --warm:#c77700; }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;padding:16px 14px 28px;background:var(--bg);color:var(--fg);
+       font:15px/1.5 -apple-system,"Noto Sans SC",Roboto,sans-serif}
+  h1{font-size:17px;margin:0 0 4px;font-weight:600}
+  h2{font-size:14px;margin:0 0 2px;font-weight:600}
+  .sub{color:var(--dim);font-size:12px;margin-bottom:14px}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:12px}
+  .stat{display:flex;justify-content:space-between;font-size:13px;color:var(--dim);padding:3px 0}
+  .stat b{color:var(--fg);font-weight:600;font-variant-numeric:tabular-nums}
+  .row{margin:14px 0}
+  .row:first-child{margin-top:0}
+  .rowhead{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:6px}
+  .rowhead span{font-size:14px}
+  .val{font-variant-numeric:tabular-nums;font-weight:600;color:var(--accent)}
+  #curve .val{color:var(--warm)}
+  input[type=range]{width:100%;height:26px;margin:0;background:transparent;accent-color:var(--accent)}
+  #curve input[type=range]{accent-color:var(--warm)}
+  .hint{color:var(--dim);font-size:11px;margin-top:2px;line-height:1.5}
+  .btns{display:flex;gap:10px;margin-top:4px}
+  button{flex:1;padding:11px 12px;border-radius:11px;border:1px solid var(--line);
+         background:var(--card);color:var(--fg);font-size:14px;font-weight:600}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.warm{background:var(--warm);border-color:var(--warm);color:#fff}
+  button:active{opacity:.75}
+  #msg{min-height:18px;font-size:12px;color:var(--dim);margin-top:10px;word-break:break-all}
+  #levels{gap:6px}
+  #levels button{padding:10px 0;font-size:13px}
+  #msg.err{color:#e05c5c}
+</style>
+</head>
+<body>
+  <h1>K90 Ultra 风扇档位</h1>
+  <div class="sub">四档分别对应静谧 / 平衡 / 高速强冷 / 狂暴，范围 6000 – 20000 RPM · <span id="ver">v1.6</span></div>
+
+  <div class="card">
+    <div class="stat"><span>当前转速</span><b id="real">–</b></div>
+    <div class="stat"><span>当前档位</span><b id="level">–</b></div>
+    <div class="stat"><span>板温</span><b id="temp">–</b></div>
+    <div class="stat"><span>档位模块</span><b id="mod">–</b></div>
+    <div class="stat"><span>配置读取</span><b id="syncState">读取中…</b></div>
+  </div>
+
+  <div class="card" id="sliders">
+    <h2>档位转速<span id="dirtyTag" style="display:none;color:var(--warm);font-size:11px"> · 未应用</span></h2>
+    <div class="hint" style="margin-bottom:10px">每个档位对应的目标转速。</div>
+    <div class="row" data-i="1">
+      <div class="rowhead"><span>1 档 · 静谧</span><span class="val">12000</span></div>
+      <input type="range" min="6000" max="20000" step="100" value="12000">
+    </div>
+    <div class="row" data-i="2">
+      <div class="rowhead"><span>2 档 · 平衡</span><span class="val">14000</span></div>
+      <input type="range" min="6000" max="20000" step="100" value="14000">
+    </div>
+    <div class="row" data-i="3">
+      <div class="rowhead"><span>3 档 · 高速强冷</span><span class="val">16000</span></div>
+      <input type="range" min="6000" max="20000" step="100" value="16000">
+    </div>
+    <div class="row" data-i="4">
+      <div class="rowhead"><span>4 档 · 狂暴</span><span class="val">19800</span></div>
+      <input type="range" min="6000" max="20000" step="100" value="19800">
+    </div>
+    <div class="hint">原厂值为 12000 / 14000 / 16000 / 19800，高于 19800 属于超频使用。</div>
+  </div>
+
+  <div class="card" id="curve">
+    <h2>智能调频温度曲线</h2>
+    <div class="hint" style="margin-bottom:10px">
+      选择「智能调频」时，板温达到以下温度就切到对应档位；降档比升档晚 2°C。
+      仅在智能调频模式生效，其余模式是固定档位。
+    </div>
+    <div class="row" data-i="1">
+      <div class="rowhead"><span>进入 1 档</span><span class="val">35°C</span></div>
+      <input type="range" min="30" max="70" step="1" value="35">
+    </div>
+    <div class="row" data-i="2">
+      <div class="rowhead"><span>进入 2 档</span><span class="val">39°C</span></div>
+      <input type="range" min="30" max="70" step="1" value="39">
+    </div>
+    <div class="row" data-i="3">
+      <div class="rowhead"><span>进入 3 档</span><span class="val">43°C</span></div>
+      <input type="range" min="30" max="70" step="1" value="43">
+    </div>
+    <div class="row" data-i="4">
+      <div class="rowhead"><span>进入 4 档</span><span class="val">47°C</span></div>
+      <input type="range" min="30" max="70" step="1" value="47">
+    </div>
+    <div class="hint">温度必须逐档递增。原厂只有 35 / 39 / 43 三档，这里补上第 4 档。</div>
+    <div class="btns" style="margin-top:12px">
+      <button id="applyCurve" class="warm">应用曲线</button>
+      <button id="resetCurve">恢复原厂</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>手动切换档位</h2>
+    <div class="hint" style="margin-bottom:10px">直接写入驱动的当前档位，系统策略可能会在温度变化时自动改回。</div>
+    <div class="btns" id="levels">
+      <button data-lv="0">停转</button>
+      <button data-lv="1">静谧</button>
+      <button data-lv="2">平衡</button>
+      <button data-lv="3">强冷</button>
+      <button data-lv="4">狂暴</button>
+    </div>
+  </div>
+
+  <div class="btns">
+    <button id="apply" class="primary">应用转速</button>
+    <button id="reset">恢复原厂转速</button>
+  </div>
+  <div id="msg"></div>
+
+<script>
+const STOCK = [12000, 14000, 16000, 19800];
+const CURVE_STOCK = [35, 39, 43, 47];
+const $ = (s) => document.querySelector(s);
+const ranges = [...document.querySelectorAll('#sliders input')];
+const curveRanges = [...document.querySelectorAll('#curve input')];
+
+function hasKsu(){ return typeof ksu !== 'undefined' && typeof ksu.exec === 'function'; }
+
+/* SukiSU 的 exec(cmd) 同步返回 stdout */
+function sh(cmd){
+  if (!hasKsu()) return {ok:false, out:'', err:'没有 root 桥接，请从管理器内打开'};
+  try {
+    return {ok:true, out:String(ksu.exec(cmd) || ''), err:''};
+  } catch (e) {
+    return {ok:false, out:'', err:String(e)};
+  }
+}
+
+function toast(text){
+  const m = $('#msg');
+  m.className = '';
+  m.textContent = text;
+  if (hasKsu() && typeof ksu.toast === 'function') { try { ksu.toast(text); } catch (e) {} }
+}
+
+function fail(text){
+  const m = $('#msg');
+  m.className = 'err';
+  m.textContent = text;
+}
+
+let dirty = false;
+let curveDirty = false;
+let synced = false;
+
+function setDirtyTag(on){
+  $('#dirtyTag').style.display = on ? '' : 'none';
+}
+
+ranges.forEach((r) => {
+  r.addEventListener('input', () => {
+    dirty = true;                       // 用户正在调整，暂停自动同步，避免滑杆被打回
+    setDirtyTag(true);
+    $('#syncState').textContent = '有未应用的修改';
+    r.closest('.row').querySelector('.val').textContent = r.value;
+  });
+});
+
+curveRanges.forEach((r) => {
+  r.addEventListener('input', () => {
+    curveDirty = true;
+    r.closest('.row').querySelector('.val').textContent = r.value + '°C';
+  });
+});
+
+/* 以落盘配置为准读回四个档位；配置缺失时退回模块参数表 */
+function readGears(){
+  const conf = sh('cat /data/adb/k90ultra_fan.conf 2>/dev/null').out.trim();
+  const fromConf = conf.split(/\s+/)
+    .map(function(x){ return parseInt(x, 10); })
+    .filter(function(n){ return !Number.isNaN(n); });
+  if (fromConf.length >= 4) return fromConf.slice(0, 4);
+
+  const table = sh('cat /sys/module/k90_fan_gears/parameters/table 2>/dev/null').out.trim();
+  const rpms = [];
+  // 参数表格式是 转速:占空比，形如 "0:0  6000:25  10000:42  14500:67  19800:98"
+  table.replace(/(\d+):(\d+)/g, function(_, rpm){ rpms.push(parseInt(rpm, 10)); return ''; });
+  if (rpms.length >= 5) return rpms.slice(1, 5);   // 第一项固定是停转档 0:0
+  return null;
+}
+
+/* 只解析 "-1"（智能调频）分支里的 1#..4#，避免误读其它模式 */
+function readCurve(){
+  const raw = sh('settings get global k90_fan_curve 2>/dev/null').out.trim();
+  if (!raw || raw === 'null') return null;
+  const m = raw.match(/"-1":"([^"]+)"/);
+  if (!m) return null;
+  const map = {};
+  m[1].replace(/(\d)#(\d+):/g, function(_, lv, t){ map[lv] = parseInt(t, 10); return ''; });
+  if (!(map[1] && map[2] && map[3] && map[4])) return null;
+  return [map[1], map[2], map[3], map[4]];
+}
+
+function syncSliders(gears){
+  gears.forEach(function(v, i){
+    if (!ranges[i]) return;
+    ranges[i].value = v;
+    ranges[i].closest('.row').querySelector('.val').textContent = v;
+  });
+}
+
+function syncCurve(temps){
+  temps.forEach(function(v, i){
+    if (!curveRanges[i]) return;
+    curveRanges[i].value = v;
+    curveRanges[i].closest('.row').querySelector('.val').textContent = v + '°C';
+  });
+}
+
+function refresh(force){
+  const rpm = sh('cat /sys/devices/platform/soc/soc:xiaomi_fan/real_speed 2>/dev/null').out.trim();
+  const lvl = sh('cat /sys/devices/platform/soc/soc:xiaomi_fan/target_level 2>/dev/null').out.trim();
+  const loaded = sh('ls -d /sys/module/k90_fan_gears 2>/dev/null').out.trim();
+  // 板温：优先 thermal_message 的 board_sensor_temp；部分 ROM 上 mi_thermald 不写这个节点（系统全局为空），
+  // 此时退回主板热敏 quiet_therm 的 thermal_zone，再退 display_therm_temp。
+  let temp = sh('cat /sys/class/thermal/thermal_message/board_sensor_temp 2>/dev/null').out.trim();
+  if (!/^-?[0-9]+$/.test(temp)) {
+    temp = sh('for z in /sys/class/thermal/thermal_zone*; do [ "$(cat $z/type 2>/dev/null)" = "quiet_therm" ] && { cat $z/temp 2>/dev/null; break; }; done').out.trim();
+  }
+  if (!/^-?[0-9]+$/.test(temp)) {
+    temp = sh('cat /sys/class/thermal/thermal_message/display_therm_temp 2>/dev/null').out.trim();
+  }
+
+  // 三个都读空说明桥接还没注入，等下一轮重试，别把默认值当成真实状态
+  if (!rpm && !lvl && !loaded) return false;
+  synced = true;      // 桥接已就绪
+
+  $('#mod').textContent = loaded ? '已加载' : '未加载';
+  $('#level').textContent = lvl ? '档位 ' + lvl : '–';
+  const n = parseInt(rpm, 10);
+  $('#real').textContent = Number.isNaN(n) ? '–' : ((n > 40000 || n === 0) ? '0 RPM' : n + ' RPM');
+  const t = parseInt(temp, 10);
+  $('#temp').textContent = Number.isNaN(t) ? '–' : (t / 1000).toFixed(1) + ' °C';
+
+  const gears = readGears();
+  if (gears) {
+    if (force || !dirty) {
+      dirty = false;
+      setDirtyTag(false);
+      syncSliders(gears);
+      $('#syncState').textContent = '已同步';
+    }
+  } else if (!dirty) {
+    $('#syncState').textContent = '档位表不可读';
+  }
+
+  const curve = readCurve();
+  if (force || !curveDirty) {
+    curveDirty = false;
+    syncCurve(curve || CURVE_STOCK);
+  }
+  return true;
+}
+
+function apply(values){
+  const g1 = values[0], g2 = values[1], g3 = values[2], g4 = values[3];
+  const cmd = [
+    'MOD=/data/adb/modules/k90ultra_fan_gears',
+    'CONF=/data/adb/k90ultra_fan.conf',
+    'P=/sys/module/k90_fan_gears/parameters',
+    '[ -d /sys/module/k90_fan_cap ] && /system/bin/rmmod k90_fan_cap 2>/dev/null',
+    '[ -d /sys/module/k90_fan_gears ] || /system/bin/insmod $MOD/k90_fan_gears.ko 2>/dev/null',
+    'sleep 1',
+    '[ -w $P/gear1_rpm ] || { echo insmod_failed; exit 1; }',
+    'echo ' + g1 + ' > $P/gear1_rpm',
+    'echo ' + g2 + ' > $P/gear2_rpm',
+    'echo ' + g3 + ' > $P/gear3_rpm',
+    'echo ' + g4 + ' > $P/gear4_rpm',
+    "printf '%s\\n%s\\n%s\\n%s\\n' " + g1 + ' ' + g2 + ' ' + g3 + ' ' + g4 + ' > $CONF',
+    'echo ok'
+  ].join('; ');
+
+  const r = sh(cmd);
+  const out = r.out.trim();
+  if (r.ok && out.indexOf('ok') === 0) {
+    dirty = false;
+    setDirtyTag(false);
+    $('#syncState').textContent = '已同步';
+    toast('转速已应用：' + g1 + ' / ' + g2 + ' / ' + g3 + ' / ' + g4);
+    setTimeout(function(){ refresh(true); }, 900);
+  } else {
+    fail('失败：' + (out || r.err || '未知错误'));
+  }
+}
+
+function applyCurve(){
+  const t = curveRanges.map((r) => parseInt(r.value, 10));
+  for (let i = 1; i < t.length; i++) {
+    if (t[i] <= t[i - 1]) {
+      fail('温度必须逐档递增：' + t.join(' / '));
+      return;
+    }
+  }
+  const parts = [];
+  for (let i = 0; i < t.length; i++) parts.push((i + 1) + '#' + t[i] + ':' + (t[i] - 2));
+  const curve = parts.join(',');
+  const json = '{"funcSwitch":"true","senerioConfig":{'
+    + '"target":{"1":"1","-1":"' + curve + '","0":"3#0:0,4#45:43"},'
+    + '"other":{"1":"1","-1":"' + curve + '","0":"2"}},'
+    + '"gameThermal":{"add":"","del":""}}';
+
+  const cmd = "settings put global k90_fan_curve '" + json + "'; "
+    + 'kill $(pidof com.miui.powerkeeper); echo ok';
+  const r = sh(cmd);
+  if (r.ok && r.out.trim().indexOf('ok') >= 0) {
+    curveDirty = false;
+    toast('曲线已应用：' + t.join(' / ') + ' °C，PowerKeeper 正在重载');
+    setTimeout(function(){ refresh(false); }, 3000);
+  } else {
+    fail('曲线应用失败：' + (r.out || r.err || '未知错误'));
+  }
+}
+
+function resetCurve(){
+  const cmd = 'settings delete global k90_fan_curve; '
+    + 'kill $(pidof com.miui.powerkeeper); echo ok';
+  const r = sh(cmd);
+  if (r.ok) {
+    curveDirty = false;
+    curveRanges.forEach((r2, i) => {
+      r2.value = CURVE_STOCK[i];
+      r2.closest('.row').querySelector('.val').textContent = CURVE_STOCK[i] + '°C';
+    });
+    toast('已恢复原厂温度曲线（35 / 39 / 43，最高 3 档）');
+    setTimeout(function(){ refresh(true); }, 3000);
+  } else {
+    fail('恢复失败：' + (r.err || '未知错误'));
+  }
+}
+
+$('#apply').addEventListener('click', function(){
+  apply(ranges.map(function(r){ return parseInt(r.value, 10); }));
+});
+
+$('#applyCurve').addEventListener('click', applyCurve);
+$('#resetCurve').addEventListener('click', resetCurve);
+
+document.querySelectorAll('#levels button').forEach(function(b){
+  b.addEventListener('click', function(){
+    const lv = b.getAttribute('data-lv');
+    const r = sh('echo ' + lv + ' > /sys/devices/platform/soc/soc:xiaomi_fan/target_level');
+    if (r.ok) {
+      toast('已切到档位 ' + lv);
+      setTimeout(refresh, 1200);
+    } else {
+      fail('切换失败：' + (r.err || '未知错误'));
+    }
+  });
+});
+
+$('#reset').addEventListener('click', function(){
+  ranges.forEach(function(r, i){
+    r.value = STOCK[i];
+    r.closest('.row').querySelector('.val').textContent = STOCK[i];
+  });
+  apply(STOCK);
+});
+
+/* 打开页面即以落盘配置为准重绘一遍，避免上一次的临时拖动状态被当成真实值 */
+var bootTries = 0;
+function boot(){
+  refresh(true);
+  bootTries++;
+  if (!synced && bootTries < 40) {         // 桥接可能晚于页面注入，快速重试
+    setTimeout(boot, 300);
+    return;
+  }
+  if (!synced) {
+    setDirtyTag(false);
+    fail('读取失败：请从 SukiSU 管理器的模块页打开本界面');
+    $('#syncState').textContent = '读取失败';
+    return;
+  }
+  setInterval(function(){ refresh(false); }, 3000);
+}
+boot();
+
+/* 从后台切回来时重新同步；离开较久则强制以落盘配置覆盖，防止残留的旧拖动状态 */
+var hiddenAt = 0;
+document.addEventListener('visibilitychange', function(){
+  if (document.hidden) { hiddenAt = Date.now(); return; }
+  var away = hiddenAt ? Date.now() - hiddenAt : 0;
+  refresh(away > 20000 || !dirty);
+});
+window.addEventListener('pageshow', function(){ refresh(true); });
+</script>
+</body>
+</html>

@@ -1,0 +1,61 @@
+# K90 Ultra 风扇档位模块（k90ultra_fan_gears）
+
+REDMI K90 至尊版（`warsaw` / `M332BF`）的内核模块 + WebUI，用来改写 `mca_pwm_fan` 驱动的四档目标转速，并配置智能调频温度曲线。
+
+> 这个模块原本**没有公开仓库**（`module.prop` 的 `author=local`，GitHub 上也搜不到源码），所以这里不是 fork，而是从 v1.5 的成品 `.ko` 反汇编重建了源码、补上 v1.6 的修复后建的自有仓库。
+
+## 当前状态（v1.6，versionCode 7）
+
+- 适用：REDMI K90 至尊版（warsaw / M332BF），HyperOS 4 / Android 17，内核 `6.6.118-android15-8-g0908354dac1b-ab16143355-4k`
+- 对照的厂商风扇驱动：`/vendor_dlkm/lib/modules/mca_pwm_fan.ko`，build-id `1bb74a101bbc8392c15d6ddc746fa2635c820b16`
+- 模块参数（`/sys/module/k90_fan_gears/parameters/`）：`gear1_rpm`..`gear4_rpm`（rw 0600）、`table`（ro）、`target_rpm`（ro）
+
+### v1.6 改动
+
+1. **修复“应用失败”**：`k90_fan_gears.ko` 的 `configure_fan()` 会校验 `mca_pwm_fan.ko` 的 build-id，原版硬编码的是另一版内核的 build-id（`ad6d52ad…ea24ef69`），与当前驱动不匹配就返回 `-ENODEV`，insmod 失败，WebUI 报 `失败：insmod_failed`。已改为当前驱动的 build-id。
+2. **修复“板温检测不到”**：WebUI 读的 `/sys/class/thermal/thermal_message/board_sensor_temp` 在这台机器上全系统为空（`mi_thermald` 没有写这个节点）。`refresh()` 改为：该节点为空或非数字时退回主板热敏 `quiet_therm` 的 `thermal_zone*/temp`，再退 `display_therm_temp`。
+
+## 目录
+
+```
+module.prop            模块信息
+service.sh             开机加载 ko、按 /data/adb/k90ultra_fan.conf 应用四档转速
+uninstall.sh           卸载时 rmmod
+webroot/index.html     模块 WebUI（SukiSU / KernelSU 模块页「打开」）
+k90_fan_gears.ko       预编译内核模块（与 src/ 对应，已修正 build-id）
+src/k90_fan_gears.c    内核模块源码（从 v1.5 .ko 反汇编重建）
+src/Makefile           obj-m += k90_fan_gears.o
+build.sh               编译 + 打包刷入 zip
+META-INF/...           Magisk/KernelSU 模块安装脚本
+archive/               原版 v1.5 k90_fan_gears.ko（备查）
+```
+
+## 安装
+
+- 刷入：`./build.sh zip` 生成 `dist/k90ultra_fan_gears-v1.6.zip`，在 KernelSU / Magisk 里直接安装。
+- 手动：
+  ```
+  adb push module.prop service.sh uninstall.sh k90_fan_gears.ko webroot /data/local/tmp/m/
+  adb shell su -c 'mkdir -p /data/adb/modules/k90ultra_fan_gears && cp -r /data/local/tmp/m/* /data/adb/modules/k90ultra_fan_gears/'
+  ```
+- 配置文件：`/data/adb/k90ultra_fan.conf`，四行分别是档位 1–4 的目标转速（默认 `12000 / 14000 / 16000 / 19800`）。
+
+## 重新编译
+
+需要一份与设备 KMI（android15-8）一致的 Android GKI 6.6 内核源码树（带 `Module.symvers`）：
+
+```
+KERNEL_SRC=/path/to/android15-6.6 ./build.sh
+```
+
+- 源码里的 `expected_fan_build_id` 必须与当前系统的 `mca_pwm_fan.ko` 一致，否则 insmod 会报 `No such device`（`-ENODEV`）。查看驱动 build-id：
+  ```
+  adb shell su -c 'cat /vendor_dlkm/lib/modules/mca_pwm_fan.ko' > mca_pwm_fan.ko
+  readelf -n mca_pwm_fan.ko | grep 'Build ID'
+  ```
+- `struct fan_ctx` 的偏移量（0x20 / 0x70 / 0x78 / 0x90 / 0xac / 0xb4 / 0x104 / 0x130）来自对当前 `mca_pwm_fan.ko` 的反汇编，编译时用 `static_assert(offsetof(...))` 校验；换驱动版本时先核对偏移。
+- `src/k90_fan_gears.c` 是按 v1.5 二进制逐函数重建的，逻辑与行为对齐；本轮修复直接改的是预编译 `.ko` 的立即数（build-id），仓库里的 `k90_fan_gears.ko` 即修正后的成品。
+
+## 许可
+
+GPL-2.0-only（内核模块，`MODULE_LICENSE("GPL")`）。
