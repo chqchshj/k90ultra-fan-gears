@@ -4,11 +4,15 @@ REDMI K90 至尊版（`warsaw` / `M332BF`）的内核模块 + WebUI，用来改�
 
 > 这个模块原本**没有公开仓库**（`module.prop` 的 `author=local`，GitHub 上也搜不到源码），所以这里不是 fork，而是从 v1.5 的成品 `.ko` 反汇编重建了源码、补上 v1.6 的修复后建的自有仓库。
 
-## 当前状态（v1.8，versionCode 9）
+## 当前状态（v1.9，versionCode 10）
 
 - 适用：REDMI K90 至尊版（warsaw / M332BF），HyperOS 4 / Android 17，内核 `6.6.118-android15-8-g0908354dac1b-ab16143355-4k`
 - 对照的厂商风扇驱动：`/vendor_dlkm/lib/modules/mca_pwm_fan.ko`，build-id `1bb74a101bbc8392c15d6ddc746fa2635c820b16`
 - 模块参数（`/sys/module/k90_fan_gears/parameters/`）：`gear1_rpm`..`gear4_rpm`（rw 0600）、`table`（ro）、`target_rpm`（ro）
+
+### v1.9 改动
+
+6. **手动切档位后让系统温控接管**：原来 WebUI 的“手动切换档位”只写 `/sys/devices/platform/soc/soc:xiaomi_fan/target_level`，PowerKeeper 内部 `FanStateHandler` 的 currentLevel 不会更新（它只在进程启动时从 target_level 读一次）。结果：手动切到强冷后 PowerKeeper 仍以为在 0 档，温度降下来也不会把它降回去，手动档位会一直保持。现在点档位后会重启 PowerKeeper，让它重新读取 target_level 作为 currentLevel，之后的智能调频曲线从该档位继续判断（实测：手动 3 档、板温下降 2.5°C 后 `down level: 3->0`，target_level 回到 0）。
 
 ### v1.8 改动
 

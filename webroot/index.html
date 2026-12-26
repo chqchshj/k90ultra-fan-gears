@@ -45,7 +45,7 @@
 </head>
 <body>
   <h1>K90 Ultra 风扇档位</h1>
-  <div class="sub">四档分别对应静谧 / 平衡 / 高速强冷 / 狂暴，范围 6000 – 20000 RPM · <span id="ver">v1.8</span></div>
+  <div class="sub">四档分别对应静谧 / 平衡 / 高速强冷 / 狂暴，范围 6000 – 20000 RPM · <span id="ver">v1.9</span></div>
 
   <div class="card">
     <div class="stat"><span>当前转速</span><b id="real">–</b></div>
@@ -108,7 +108,7 @@
 
   <div class="card">
     <h2>手动切换档位</h2>
-    <div class="hint" style="margin-bottom:10px">直接写入驱动的当前档位，系统策略可能会在温度变化时自动改回。</div>
+    <div class="hint" style="margin-bottom:10px">写入驱动的当前档位，并让系统温控（PowerKeeper）同步当前档位；之后温度变化时，智能调频曲线会从这个档位继续接管（温度降低会自动降档）。</div>
     <div class="btns" id="levels">
       <button data-lv="0">停转</button>
       <button data-lv="1">静谧</button>
@@ -361,12 +361,15 @@ $('#resetCurve').addEventListener('click', resetCurve);
 document.querySelectorAll('#levels button').forEach(function(b){
   b.addEventListener('click', function(){
     const lv = b.getAttribute('data-lv');
-    const r = sh('echo ' + lv + ' > /sys/devices/platform/soc/soc:xiaomi_fan/target_level');
-    if (r.ok) {
-      toast('已切到档位 ' + lv);
-      setTimeout(refresh, 1200);
+    // 写驱动当前档位后重启 PowerKeeper，让它重新读取 target_level 作为 currentLevel，
+    // 之后温度变化时智能曲线才能从这个档位接管（温度降下来会自动降档）。
+    const r = sh('echo ' + lv + ' > /sys/devices/platform/soc/soc:xiaomi_fan/target_level; '
+      + 'kill $(pidof com.miui.powerkeeper) 2>/dev/null; echo ok');
+    if (r.ok && r.out.indexOf('ok') >= 0) {
+      toast('已切到档位 ' + lv + '，系统温控已同步');
+      setTimeout(refresh, 2500);
     } else {
-      fail('切换失败：' + (r.err || '未知错误'));
+      fail('切换失败：' + (r.out || r.err || '未知错误'));
     }
   });
 });
